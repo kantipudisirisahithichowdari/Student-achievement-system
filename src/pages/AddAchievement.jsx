@@ -1,62 +1,99 @@
-// src/pages/AddAchievement.jsx  (ADMIN)
+// src/pages/AddAchievement.jsx
 import React, { useState, useContext } from "react";
 import "../styles/Forms.css";
 import { AchievementContext } from "../context/AchievementContext";
 
 const AddAchievement = () => {
   const { addAchievementForStudent } = useContext(AchievementContext);
+  const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     studentId: "",
     studentName: "",
     title: "",
     eventName: "",
-    category: "",
-    level: "",
+    category: "Technical",
+    level: "College",
     date: "",
-    description: ""
+    description: "",
+    certificateUrl: ""
   });
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const handleFileChange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
 
-    if (!form.studentId || !form.studentName) {
-      alert("Please enter student ID and name before submitting.");
+    setLoading(true);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const token = localStorage.getItem("sap_token");
+      const response = await fetch("http://localhost:2026/api/upload", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${token}`
+        },
+        body: formData
+      });
+
+      if (response.ok) {
+        const url = await response.text();
+        setForm((prev) => ({ ...prev, certificateUrl: url }));
+        alert("Photo uploaded successfully!");
+      } else {
+        alert("Failed to upload photo.");
+      }
+    } catch (err) {
+      console.error("Error uploading file:", err);
+      alert("Error uploading file.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (loading) {
+      alert("Please wait for the photo to finish uploading.");
       return;
     }
-
-    addAchievementForStudent(form);
-    alert("Achievement created for student.");
-
-    setForm({
-      studentId: "",
-      studentName: "",
-      studentEmail: "", 
-      title: "",
-      eventName: "",
-      category: "",
-      level: "",
-      date: "",
-      description: ""
-    });
+    const result = await addAchievementForStudent(form);
+    if (result.success) {
+      alert("Achievement added successfully!");
+      setForm({
+        studentId: "",
+        studentName: "",
+        title: "",
+        eventName: "",
+        category: "Technical",
+        level: "College",
+        date: "",
+        description: "",
+        certificateUrl: ""
+      });
+    } else {
+      alert("Failed to add achievement.");
+    }
   };
 
   return (
     <div className="page-container">
-      <h2>Add Achievement (Admin)</h2>
-      <form className="form" onSubmit={handleSubmit}>
-        {/* Student details first */}
+      <h2>Add New Achievement</h2>
+      <p className="page-subtitle">Record a student's milestone or award.</p>
+
+      <form className="form" onSubmit={handleSubmit} style={{ marginTop: "1rem" }}>
         <div className="form-row">
           <label>
-            Student Reg No / ID
+            Student Reg No
             <input
               name="studentId"
               value={form.studentId}
               onChange={handleChange}
-              placeholder="Enter student registration number"
+              placeholder="e.g. 2100030001"
               required
             />
           </label>
@@ -66,20 +103,20 @@ const AddAchievement = () => {
               name="studentName"
               value={form.studentName}
               onChange={handleChange}
-              placeholder="Enter student full name"
+              placeholder="e.g. John Doe"
               required
             />
           </label>
         </div>
 
-        {/* Achievement details */}
         <div className="form-row">
           <label>
-            Title
+            Achievement Title
             <input
               name="title"
               value={form.title}
               onChange={handleChange}
+              placeholder="e.g. 1st Place - Coding Contest"
               required
             />
           </label>
@@ -89,40 +126,34 @@ const AddAchievement = () => {
               name="eventName"
               value={form.eventName}
               onChange={handleChange}
+              placeholder="e.g. Annual Tech Fest"
+              required
             />
           </label>
         </div>
+
         <div className="form-row">
           <label>
             Category
-            <select
-              name="category"
-              value={form.category}
-              onChange={handleChange}
-              required
-            >
-              <option value="">Select</option>
-              <option value="Academic">Academic</option>
-              <option value="Co-curricular">Co-curricular</option>
+            <select name="category" value={form.category} onChange={handleChange}>
+              <option value="Technical">Technical</option>
+              <option value="Cocurricular">Co-curricular</option>
               <option value="Sports">Sports</option>
+              <option value="Social">Social / Volunteer</option>
             </select>
           </label>
           <label>
             Level
-            <select
-              name="level"
-              value={form.level}
-              onChange={handleChange}
-              required
-            >
-              <option value="">Select</option>
+            <select name="level" value={form.level} onChange={handleChange}>
               <option value="College">College</option>
+              <option value="Inter-College">Inter-College</option>
               <option value="State">State</option>
               <option value="National">National</option>
               <option value="International">International</option>
             </select>
           </label>
         </div>
+
         <div className="form-row">
           <label>
             Date
@@ -134,7 +165,24 @@ const AddAchievement = () => {
               required
             />
           </label>
+          <label>
+            Upload Certificate Photo
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              onChange={handleFileChange}
+              disabled={loading}
+            />
+          </label>
         </div>
+
+        {form.certificateUrl && (
+          <div className="upload-preview" style={{ marginBottom: "1rem" }}>
+            <span style={{ fontSize: "0.85rem", color: "#059669" }}>✓ Photo selected: </span>
+            <a href={form.certificateUrl} target="_blank" rel="noreferrer" style={{ fontSize: "0.85rem", textDecoration: "underline" }}>View Photo</a>
+          </div>
+        )}
+
         <label>
           Description
           <textarea
@@ -144,8 +192,9 @@ const AddAchievement = () => {
             onChange={handleChange}
           />
         </label>
-        <button type="submit" className="primary-btn">
-          Create Achievement
+
+        <button type="submit" className="primary-btn" disabled={loading}>
+          {loading ? "Uploading Photo..." : "Save Achievement"}
         </button>
       </form>
     </div>
